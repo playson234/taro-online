@@ -66,6 +66,8 @@ video.cena.on{opacity:1}
   <div class="abs" id="menu"></div>
 
   <div id="sintonia"></div>
+  <div class="chip" id="chUlt" style="left:17px;top:332px;width:150px;display:none"><span style="color:#ff5e7a;margin-right:5px">●</span><span id="chUltTx" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span></div>
+  <div class="chip" id="chOn" style="left:17px;top:354px;width:150px;display:none"><span id="chOnTx"></span></div>
   <div class="abs" id="selo">Personagem gerado por IA</div>
 
   <div class="abs" id="card">
@@ -196,7 +198,7 @@ function desenhaSintonia(){
   $('sintonia').innerHTML = `<div class="chip" style="left:362px;top:359px;width:124px">SINTONIA DA MESA</div>` + top.map(([k,u],i)=>`<div class="rk" style="left:361px;top:${382+i*35}px;width:160px;height:30px;border-color:${BORDAS[i][0]};background:${BORDAS[i][1]}"><div class="av" style="${u.foto?`background-image:url(${u.foto})`:''}">${u.foto?'':(u.nome[0]||'?')}</div><div style="min-width:0;flex:1"><div class="nm">${esc(u.nome)}</div><div class="vl">♥ ${u.v.toLocaleString('pt-BR')}</div></div><div class="po">${i+1}º</div></div>`).join('');
 }
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-setInterval(()=>{ $('relogio').textContent = new Date().toLocaleTimeString('pt-BR'); },1000);
+setInterval(()=>{ const d=new Date(); $('relogio').textContent = d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR'); },1000);
 
 // ---------- fila ----------
 const fila = [];            // itens aguardando
@@ -217,11 +219,16 @@ function trocaVideo(src, {loop=false, onend=null, rate=1}={}){
   n.onerror = () => { log('video não encontrado:', src); if(onend) onend(); };
   n.play().then(()=>{ n.classList.add('on'); vAtivo.classList.remove('on'); [vAtivo,vOutro]=[vOutro,vAtivo]; }).catch(e=>log('erro vídeo',String(e)));
 }
+let sacola = [];
 function proximaParada(){
   const L = C.CENAS_PARADO; if(!L.length) return;
-  let i; do{ i = Math.floor(Math.random()*L.length); } while(L.length>1 && L[i]===ultimaParada);
-  ultimaParada = L[i];
-  trocaVideo(L[i], {onend: ()=>{ if(!atual) proximaParada(); }});
+  if(!sacola.length){            // todas as cenas passam antes de repetir, em ordem nova a cada rodada
+    sacola = [...L].sort(()=>Math.random()-.5);
+    if(L.length>1 && sacola[sacola.length-1]===ultimaParada) sacola.reverse();   // a última sai primeiro: evita repetir a mesma em seguida
+  }
+  const src = sacola.pop(); ultimaParada = src;
+  const rate = 0.88 + Math.random()*0.2;   // velocidade levemente diferente a cada vez
+  trocaVideo(src, {rate, onend: ()=>{ if(!atual) proximaParada(); }});
 }
 
 // ---------- áudio ----------
@@ -348,12 +355,15 @@ function registraMoedas(u, moedas){
   const k = u.usuario || u.nome; if(!k||!moedas) return;
   const e = S.moedas[k] || {nome: limpaNome(u.nome)||u.nome||k, foto: u.foto, v:0}; e.v += moedas; if(u.foto) e.foto = u.foto; S.moedas[k]=e; salvar(); desenhaEstrelas();
 }
+function mostraUltimo(t){ $('chUltTx').textContent=t; $('chUlt').style.display='flex'; }
 const vistos = new Set();
 const recentes = {};        // quem comentou desde a última leitura
 const jaSaudados = new Set();
 function onEvento(msg){
   const ev = (msg.event||'').toLowerCase(), d = msg.data||{};
-  if(ev==='config'||ev==='roomuser'||ev==='like'||ev==='member'||ev==='share') { if(ev==='like') return; }
+  if(ev==='like') return;
+  if(ev==='member'){ const u=dadosUsuario(d), n=limpaNome(u.nome)||limpaNome(u.usuario); if(n) mostraUltimo('CHEGOU: '+n); return; }
+  if(ev==='roomuser'){ const v=pick(d,'viewerCount','viewer_count','totalUsers','total','count'); if(v!==undefined && !isNaN(+v)){ $('chOnTx').textContent='👁 '+(+v)+' assistindo agora'; $('chOn').style.display='flex'; } return; }
   if(ev==='gift'){
     // presentes em sequência (streak): só conta quando termina
     const rep = pick(d,'repeatCount','repeat_count')||1, fimStreak = pick(d,'repeatEnd','repeat_end');
@@ -371,7 +381,7 @@ function onEvento(msg){
     enfileira({tipo:'follow', ...u});
   } else if(ev==='chat'){
     const u = dadosUsuario(d); const k = u.usuario||u.nome; if(!k) return;
-    recentes[k] = u; delete recentes[k+'__']; 
+    recentes[k] = u; const n=limpaNome(u.nome)||limpaNome(u.usuario); if(n) mostraUltimo('COMENTOU: '+n);
   }
 }
 let ws, tentativas = 0;
