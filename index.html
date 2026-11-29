@@ -128,7 +128,7 @@ window.CONFIG = {
   CENAS_FALA: { saudacao: {src:'assets/scenes/fala/saudacao.mp4', fala:3.3}, seguidor: {src:'assets/scenes/fala/seguidor.mp4', fala:4.1} }, // sem cena própria: o personagem continua nas cenas paradas
 
   // Metas
-  META_SEGUIDORES: 10000, SEGUIDORES_ATUAIS: 8947,
+  META_SEGUIDORES: 1000, SEGUIDORES_ATUAIS: 268,   // troque SEGUIDORES_ATUAIS quando quiser acertar o número
   META_LEITURAS_DIA: 500,
 
   // Ranking "Estrelas da mesa" (quem mais deu moedas). Sintonia (curtidas) fica DESLIGADO
@@ -177,6 +177,7 @@ addEventListener('resize',fit); fit();
 const hoje = new Date().toISOString().slice(0,10);
 let S = JSON.parse(localStorage.getItem('taro_estado')||'{}');
 if (S.dia !== hoje) S = { dia: hoje, leituras: 0, porTema: {astral:0,financeiro:0,amoroso:0,familia:0}, moedas:{}, seguidores: S.seguidores ?? C.SEGUIDORES_ATUAIS, lembrar:{} };
+if(S.baseSeg !== C.SEGUIDORES_ATUAIS){ S.seguidores = C.SEGUIDORES_ATUAIS; S.baseSeg = C.SEGUIDORES_ATUAIS; }   // número novo no arquivo vale na hora
 const salvar = () => localStorage.setItem('taro_estado', JSON.stringify(S));
 
 // ---------- desenho do layout ----------
